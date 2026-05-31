@@ -5,7 +5,7 @@ import uuid
 from .agents.safety import SAFETY_SYSTEM_PROMPT, SafetyResult, parse_safety_json
 from .agents.support import support_system_prompt
 from .agents.triage import TRIAGE_SYSTEM_PROMPT, TriageResult, parse_triage_json
-from .openai_client import get_openai_client
+from .openai_client import create_openai_client, get_openai_client
 from .settings import get_settings
 
 
@@ -25,6 +25,8 @@ def run_multi_agent_chat(
     *,
     messages: list[dict],
     model: str | None,
+    base_url: str | None = None,
+    api_key: str | None = None,
     temperature: float | None,
 ) -> tuple[str, SafetyResult, TriageResult, str, str]:
     """Run Safety -> Triage -> Support pipeline.
@@ -37,7 +39,10 @@ def run_multi_agent_chat(
     if not used_model:
         raise ValueError("No model provided and OPENAI_DEFAULT_MODEL is not set")
 
-    bundle = get_openai_client()
+    if base_url or api_key:
+        bundle = create_openai_client(base_url=base_url or "", api_key=api_key or "")
+    else:
+        bundle = get_openai_client()
     user_text = _last_user_message(messages)
 
     # 1) Safety

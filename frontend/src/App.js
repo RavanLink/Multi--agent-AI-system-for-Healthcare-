@@ -84,6 +84,35 @@ function getRiskClass(risk) {
   return 'riskLow';
 }
 
+function getFriendlyErrorMessage(message) {
+  const lowerMessage = message.toLowerCase();
+
+  if (lowerMessage.includes('image input') || lowerMessage.includes('image.png')) {
+    return 'Selected model supports text only. Choose a text/chat model and send a text message.';
+  }
+
+  if (lowerMessage.includes('base_url is required')) {
+    return 'Base URL is required. Add the provider Base URL before fetching models or chatting.';
+  }
+
+  if (lowerMessage.includes('api_key is required')) {
+    return 'API key is required. Add a valid provider API key.';
+  }
+
+  return message;
+}
+
+async function readApiError(response, fallbackMessage) {
+  try {
+    const data = await response.json();
+    const detail = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail || data);
+    return getFriendlyErrorMessage(detail || fallbackMessage);
+  } catch (error) {
+    const text = await response.text();
+    return getFriendlyErrorMessage(text || fallbackMessage);
+  }
+}
+
 function App() {
   const [theme, setTheme] = useState(getInitialTheme);
   const [providerSettings, setProviderSettings] = useState(getSavedProviderSettings);
@@ -136,20 +165,25 @@ function App() {
     setModelStatus('Fetching models...');
 
     try {
-      const response = await fetch(`${baseUrl}/models`, {
-        headers: providerSettings.apiKey
-          ? {
-              Authorization: `Bearer ${providerSettings.apiKey}`,
-            }
-          : {},
+      const response = await fetch(`${API_URL}/models/fetch`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          base_url: baseUrl,
+          api_key: providerSettings.apiKey,
+        }),
       });
 
       if (!response.ok) {
-        throw new Error(`Model fetch failed with status ${response.status}`);
+        throw new Error(
+          await readApiError(response, `Model fetch failed with status ${response.status}`)
+        );
       }
 
       const data = await response.json();
-      const modelIds = (data.data || data)
+      const modelIds = (Array.isArray(data) ? data : data.data || [])
         .map((model) => (typeof model === 'string' ? model : model.id))
         .filter(Boolean)
         .sort();
@@ -161,9 +195,7 @@ function App() {
         updateProviderSetting('selectedModel', modelIds[0]);
       }
     } catch (fetchError) {
-      setModelStatus(
-        'Could not fetch models. Check Base URL, API key, and whether the provider allows browser CORS.'
-      );
+      setModelStatus(fetchError.message || 'Could not fetch models. Check Base URL, API key, and provider availability.');
     } finally {
       setIsFetchingModels(false);
     }
@@ -193,13 +225,16 @@ function App() {
         body: JSON.stringify({
           messages: nextMessages.map(({ role, content }) => ({ role, content })),
           model: providerSettings.selectedModel || null,
+          base_url: normalizeBaseUrl(providerSettings.baseUrl) || null,
+          api_key: providerSettings.apiKey || null,
           temperature: 0.3,
         }),
       });
 
       if (!response.ok) {
-        const detail = await response.text();
-        throw new Error(detail || 'The healthcare service did not respond successfully.');
+        throw new Error(
+          await readApiError(response, 'The healthcare service did not respond successfully.')
+        );
       }
 
       const data = await response.json();
@@ -219,7 +254,7 @@ function App() {
       ]);
     } catch (sendError) {
       setError(
-        'Unable to reach the backend. Start the FastAPI server on port 8000 and try again.'
+        sendError.message || 'Unable to reach the backend. Start the FastAPI server on port 8000 and try again.'
       );
     } finally {
       setIsSending(false);
@@ -298,19 +333,31 @@ function App() {
           </button>
 
           <label>
-            Select / Type Model
+            Active Model
             <input
-              list="available-models"
               value={providerSettings.selectedModel}
               onChange={(event) => updateProviderSetting('selectedModel', event.target.value)}
               placeholder="gpt-4o-mini or provider model id"
             />
-            <datalist id="available-models">
-              {availableModels.map((model) => (
-                <option key={model} value={model} />
-              ))}
-            </datalist>
           </label>
+
+          {availableModels.length > 0 && (
+            <div className="modelList" aria-label="Fetched model list">
+              <p>Fetched Models</p>
+              <div>
+                {availableModels.map((model) => (
+                  <button
+                    key={model}
+                    className={providerSettings.selectedModel === model ? 'selectedModel' : ''}
+                    type="button"
+                    onClick={() => updateProviderSetting('selectedModel', model)}
+                  >
+                    {model}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {modelStatus && <p className="modelStatus">{modelStatus}</p>}
         </section>

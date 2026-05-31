@@ -13,6 +13,8 @@ class ChatMessage(BaseModel):
 class AppChatRequest(BaseModel):
     messages: list[ChatMessage] = Field(min_length=1)
     model: str | None = None
+    base_url: str | None = None
+    api_key: str | None = None
     temperature: float | None = None
 
 
@@ -22,6 +24,11 @@ class AppChatResponse(BaseModel):
     triage_tags: list[str]
     used_model: str
     trace_id: str
+
+
+class ModelFetchRequest(BaseModel):
+    base_url: str
+    api_key: str
 
 
 class OpenAIChatCompletionsRequest(BaseModel):

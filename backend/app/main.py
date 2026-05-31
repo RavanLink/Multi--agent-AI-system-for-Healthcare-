@@ -5,7 +5,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .model_registry import list_model_ids, list_models
 from .orchestrator import run_multi_agent_chat
-from .schemas import AppChatRequest, AppChatResponse, OpenAIChatCompletionsRequest
+from .openai_client import create_openai_client
+from .schemas import AppChatRequest, AppChatResponse, ModelFetchRequest, OpenAIChatCompletionsRequest
 
 app = FastAPI(title="Mental Health Multi-Agent Backend", version="0.1.0")
 
@@ -33,6 +34,7 @@ def root() -> dict:
             "/healthz",
             "/v1/models",
             "/models",
+            "/models/fetch",
             "/v1/chat/completions",
             "/chat",
         ],
@@ -56,12 +58,31 @@ def models_simple() -> list[str]:
         raise HTTPException(status_code=502, detail=f"Failed to list models: {e}")
 
 
+@app.post("/models/fetch")
+def fetch_provider_models(req: ModelFetchRequest) -> list[str]:
+    try:
+        bundle = create_openai_client(base_url=req.base_url, api_key=req.api_key)
+        resp = bundle.client.models.list()
+        model_ids: list[str] = []
+        for model in resp.data:
+            model_id = getattr(model, "id", None)
+            if isinstance(model_id, str) and model_id:
+                model_ids.append(model_id)
+        return sorted(set(model_ids))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Failed to fetch provider models: {e}")
+
+
 @app.post("/chat", response_model=AppChatResponse)
 def chat(req: AppChatRequest) -> AppChatResponse:
     try:
         assistant, safety, triage, used_model, trace_id = run_multi_agent_chat(
             messages=[m.model_dump() for m in req.messages],
             model=req.model,
+            base_url=req.base_url,
+            api_key=req.api_key,
             temperature=req.temperature,
         )
     except ValueError as e:

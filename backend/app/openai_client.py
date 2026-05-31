@@ -51,3 +51,14 @@ def get_openai_client() -> OpenAIClientBundle:
     base_url = _normalize_base_url(s.OPENAI_BASE_URL)
     client = OpenAI(api_key=s.OPENAI_API_KEY, base_url=base_url)
     return OpenAIClientBundle(client=client, base_url=base_url)
+
+
+def create_openai_client(*, base_url: str, api_key: str) -> OpenAIClientBundle:
+    if not base_url:
+        raise ValueError("base_url is required")
+    if not api_key:
+        raise ValueError("api_key is required")
+
+    normalized_base_url = _normalize_base_url(base_url)
+    client = OpenAI(api_key=api_key, base_url=normalized_base_url)
+    return OpenAIClientBundle(client=client, base_url=normalized_base_url)
