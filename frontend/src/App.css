@@ -66,11 +66,12 @@ select {
   display: grid;
   grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
   gap: 24px;
-  min-height: 100vh;
+  height: 100vh;
   padding: 24px;
   background: var(--page-bg);
   color: var(--ink);
   transition: background 220ms ease, color 220ms ease;
+  overflow: hidden;
 }
 
 .sidebar,
@@ -87,6 +88,8 @@ select {
   gap: 20px;
   border-radius: 32px;
   padding: 26px;
+  overflow-y: auto;
+  max-height: 100%;
 }
 
 .brandBlock {
@@ -291,6 +294,7 @@ h2 {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  height: 100%;
   border-radius: 32px;
   overflow: hidden;
 }
@@ -353,10 +357,27 @@ h2 {
   flex: 1;
   flex-direction: column;
   gap: 16px;
-  min-height: 440px;
-  max-height: calc(100vh - 255px);
   overflow-y: auto;
   padding: 26px;
+  scroll-behavior: smooth;
+  min-height: 0;
+}
+
+.messages::-webkit-scrollbar {
+  width: 8px;
+}
+
+.messages::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.messages::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 4px;
+}
+
+.messages::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
 }
 
 .message {
@@ -508,15 +529,97 @@ h2 {
   opacity: 0.6;
 }
 
-@media (max-width: 900px) {
+/* Responsive breakpoints (6 sizes):
+   1) extra-small: up to 480px  (phone)
+   2) small:         up to 640px  (large phone / small tablet)
+   3) medium:        up to 900px  (tablet)
+   4) large:         up to 1024px (small laptop)
+   5) xlarge:        up to 1440px (desktop)
+   6) wide:          1441px and above (large/desktops)
+*/
+
+/* 1) extra-small: phone (portrait) - fixed, full-width panels */
+@media (max-width: 480px) {
   .dashboard {
     grid-template-columns: 1fr;
-    padding: 14px;
+    padding: 12px;
+    gap: 12px;
   }
 
   .sidebar,
   .chatPanel {
-    border-radius: 24px;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .sidebar {
+    padding: 16px;
+  }
+
+  .chatHeader {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 16px;
+  }
+
+  .messages {
+    min-height: 320px;
+    max-height: calc(100vh - 220px);
+    padding: 16px;
+  }
+
+  .composer {
+    padding: 12px 16px 18px;
+    gap: 8px;
+  }
+
+  .quickActions {
+    padding: 12px 16px 0;
+  }
+
+  .message {
+    max-width: 100%;
+  }
+
+  .messageBubble {
+    padding: 10px 12px;
+  }
+}
+
+/* 2) small: large phone / small tablet */
+@media (max-width: 640px) and (min-width: 481px) {
+  .dashboard {
+    grid-template-columns: 1fr;
+    padding: 14px;
+    gap: 14px;
+  }
+
+  .sidebar,
+  .chatPanel {
+    border-radius: 20px;
+  }
+
+  .sidebar {
+    padding: 18px;
+  }
+
+  .messages {
+    min-height: 340px;
+    max-height: calc(100vh - 240px);
+  }
+}
+
+/* 3) medium: tablet */
+@media (max-width: 900px) and (min-width: 641px) {
+  .dashboard {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+
+  .sidebar,
+  .chatPanel {
+    border-radius: 22px;
   }
 
   .chatHeader {
@@ -526,29 +629,77 @@ h2 {
 
   .messages {
     min-height: 380px;
-    max-height: none;
+    max-height: calc(100vh - 280px);
   }
 }
 
-@media (max-width: 560px) {
-  .sidebar,
+/* 4) large: small laptop */
+@media (max-width: 1024px) and (min-width: 901px) {
+  .dashboard {
+    grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+    gap: 20px;
+    padding: 20px;
+  }
+
+  .sidebar {
+    padding: 22px;
+  }
+
+  .messages {
+    max-height: calc(100vh - 270px);
+  }
+}
+
+/* 5) xlarge: desktop */
+@media (max-width: 1440px) and (min-width: 1025px) {
+  .dashboard {
+    grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+    gap: 24px;
+    padding: 24px;
+  }
+
+  .sidebar {
+    padding: 26px;
+  }
+}
+
+/* 6) wide: large desktops */
+@media (min-width: 1441px) {
+  .dashboard {
+    max-width: 1800px;
+    margin: 0 auto;
+    padding: 32px;
+    gap: 32px;
+  }
+
+  .sidebar {
+    padding: 32px;
+  }
+
   .chatHeader,
   .messages,
   .composer {
-    padding-left: 16px;
-    padding-right: 16px;
+    padding: 32px;
   }
 
-  .metricGrid,
-  .composer {
-    grid-template-columns: 1fr;
+  .quickActions {
+    padding: 28px 32px 0;
   }
 
-  .composer button {
-    min-height: 52px;
+  .messages {
+    max-height: calc(100vh - 320px);
   }
 
-  .liveBadge {
-    white-space: normal;
+  .message {
+    max-width: 1000px;
+  }
+}
+
+/* Height 600px: ensure messages area scrolls when needed */
+@media (max-height: 600px) {
+  .messages {
+    min-height: 150px;
+    /* Keep max-height calculation but ensure it's not too small */
+    max-height: calc(100vh - 255px);
   }
 }

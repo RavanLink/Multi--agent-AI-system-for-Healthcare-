@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import './App.css';
+import RavanLinkLogo from './RavanLinkLogo';
 
 const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000';
 
@@ -13,12 +14,6 @@ const initialMessages = [
       tags: ['welcome', 'support'],
     },
   },
-];
-
-const quickPrompts = [
-  'I feel anxious and cannot sleep well.',
-  'I have had a headache for two days.',
-  'I need help deciding if my symptoms are urgent.',
 ];
 
 const providerPresets = {
@@ -87,10 +82,6 @@ function getRiskClass(risk) {
 function getFriendlyErrorMessage(message) {
   const lowerMessage = message.toLowerCase();
 
-  if (lowerMessage.includes('image input') || lowerMessage.includes('image.png')) {
-    return 'Selected model supports text only. Choose a text/chat model and send a text message.';
-  }
-
   if (lowerMessage.includes('base_url is required')) {
     return 'Base URL is required. Add the provider Base URL before fetching models or chatting.';
   }
@@ -123,6 +114,16 @@ function App() {
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState('');
+  const messagesEndRef = useRef(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
   useEffect(() => {
     localStorage.setItem('healthcare-theme', theme);
   }, [theme]);
@@ -140,6 +141,12 @@ function App() {
       ...currentSettings,
       [field]: value,
     }));
+    
+    // Hide model list after selecting a model
+    if (field === 'selectedModel' && value) {
+      setAvailableModels([]);
+      setModelStatus(`Model selected: ${value}`);
+    }
   }
 
   function handleProviderChange(provider) {
@@ -266,13 +273,20 @@ function App() {
     sendMessage(input);
   }
 
+  function handleKeyDown(event) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      sendMessage(input);
+    }
+  }
+
   return (
     <main className="dashboard" data-theme={theme}>
       <aside className="sidebar" aria-label="Healthcare dashboard summary">
         <div className="brandBlock">
-          <span className="brandIcon">+</span>
+          <RavanLinkLogo />
           <div>
-            <p className="eyebrow">Multi-Agent Care</p>
+            <p className="eyebrow">RavanLink</p>
             <h1>Healthcare Dashboard</h1>
           </div>
         </div>
@@ -376,14 +390,6 @@ function App() {
           </div>
         </header>
 
-        <div className="quickActions" aria-label="Quick chat prompts">
-          {quickPrompts.map((prompt) => (
-            <button key={prompt} type="button" onClick={() => sendMessage(prompt)} disabled={isSending}>
-              {prompt}
-            </button>
-          ))}
-        </div>
-
         <div className="messages" aria-live="polite">
           {messages.map((message, index) => (
             <article key={`${message.role}-${index}`} className={`message ${message.role}`}>
@@ -408,6 +414,7 @@ function App() {
               <div className="messageBubble typing">Analyzing symptoms and preparing a safe response...</div>
             </article>
           )}
+          <div ref={messagesEndRef} />
         </div>
 
         {error && <div className="errorBanner">{error}</div>}
@@ -416,6 +423,7 @@ function App() {
           <textarea
             value={input}
             onChange={(event) => setInput(event.target.value)}
+            onKeyDown={handleKeyDown}
             placeholder="Describe your symptoms, mood, duration, severity, and any urgent warning signs..."
             rows="3"
           />
